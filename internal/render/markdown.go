@@ -268,14 +268,18 @@ func Render(ctx context.Context, src []byte, opts Options) ([]byte, error) {
 	if opts.Header && !fLayout {
 		css += mastheadCSS
 	}
+	var nav seriesNav
+	if (fLayout && opts.Slug != "" || opts.Colophon) && len(opts.Siblings) > 0 {
+		nav = computeSeries(opts.Slug, opts.Siblings)
+	}
 	var toc, tree, byline, bodyClass string
 	if fLayout {
 		css += frameCSS()
 		if toc, err = tocHTML(st, st.outline); err != nil {
 			return nil, err
 		}
-		if fam := seriesFamily(opts.Slug, opts.Siblings); fam != nil {
-			if tree, err = treeHTML(st, opts.Slug, fam, opts.ContentBase, titleText); err != nil {
+		if opts.Slug != "" && nav.isSeries() {
+			if tree, err = treeHTML(st, nav, opts.ContentBase, titleText); err != nil {
 				return nil, err
 			}
 		}
@@ -330,7 +334,7 @@ func Render(ctx context.Context, src []byte, opts Options) ([]byte, error) {
 	}
 	if opts.Colophon {
 		pg.colophon = len(pg.parts)
-		pg.add(colophon(opts))
+		pg.add(colophon(opts, nav))
 	}
 	pg.add("</main>\n")
 	if fLayout {

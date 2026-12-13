@@ -32,11 +32,11 @@ func TestComputeSeries(t *testing.T) {
 			if n.prev != tc.wantPrev || n.next != tc.wantNx {
 				t.Errorf("prev/next = %q/%q, want %q/%q", n.prev, n.next, tc.wantPrev, tc.wantNx)
 			}
-			if n.pos != tc.wantPos || n.total != tc.wantTot {
-				t.Errorf("pos/total = %d/%d, want %d/%d", n.pos, n.total, tc.wantPos, tc.wantTot)
+			if n.pos != tc.wantPos || len(n.members) != tc.wantTot {
+				t.Errorf("pos/total = %d/%d, want %d/%d", n.pos, len(n.members), tc.wantPos, tc.wantTot)
 			}
-			if n.isSeries != tc.wantSeries {
-				t.Errorf("isSeries = %v, want %v", n.isSeries, tc.wantSeries)
+			if n.isSeries() != tc.wantSeries {
+				t.Errorf("isSeries = %v, want %v", n.isSeries(), tc.wantSeries)
 			}
 		})
 	}
@@ -134,7 +134,7 @@ func TestColophonSizeIsReal(t *testing.T) {
 // TestColophonOneLineOnPhones: below 40rem the size and its separator drop
 // out, so date, the index link and the credit fit one line.
 func TestColophonOneLineOnPhones(t *testing.T) {
-	out := colophon(Options{Colophon: true, Footer: true, IndexURL: "/gallery", Published: time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC)})
+	out := colophon(Options{Colophon: true, Footer: true, IndexURL: "/gallery", Published: time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC)}, seriesNav{})
 	if !strings.Contains(out, `<span class="size">`+sizeSentinel+`</span><span>&middot;</span>`) {
 		t.Errorf("size should carry its class, followed by its separator:\n%s", out)
 	}
@@ -155,5 +155,31 @@ func TestColophonDateIsUTC(t *testing.T) {
 	}
 	if !strings.Contains(out, `<time class="tstamp" datetime="2026-11-06">`) {
 		t.Errorf("byline should date the page in UTC (2026-11-06):\n%s", out)
+	}
+}
+
+func TestSeriesNavigationTogether(t *testing.T) {
+	for _, tc := range []struct {
+		slug                 string
+		wantTree, wantFooter bool
+		position             string
+	}{
+		{"part-02", true, true, "2 of 3"},
+		{"", false, true, "1 of 4"},
+	} {
+		siblings := []string{"part-03", "", "part-01", "part-02", "part-01"}
+		out := string(Markdown([]byte("# Lesson"), Options{
+			Header: true, Colophon: true, Slug: tc.slug, Siblings: siblings,
+		}))
+		if strings.Contains(out, `id="ftree"`) != tc.wantTree || strings.Contains(out, `class="nav"`) != tc.wantFooter {
+			t.Errorf("slug %q: wrong navigation visibility", tc.slug)
+		}
+		want := 1
+		if tc.wantTree {
+			want++
+		}
+		if got := strings.Count(out, `<span class="pos">`+tc.position+`</span>`); got != want {
+			t.Errorf("slug %q: position %q appears %d times, want %d", tc.slug, tc.position, got, want)
+		}
 	}
 }

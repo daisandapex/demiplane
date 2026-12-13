@@ -5,7 +5,6 @@ package render
 
 import (
 	"html"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -84,28 +83,6 @@ func tocHTML(st *state, outline []outlineItem) (string, error) {
 	return b.String(), nil
 }
 
-// seriesFamily returns the sorted family of slug and its siblings, the same
-// set and order computeSeries walks, or nil when there is no family of two.
-func seriesFamily(slug string, siblings []string) []string {
-	if slug == "" {
-		return nil
-	}
-	fam := []string{slug}
-	seen := map[string]bool{slug: true}
-	for _, s := range siblings {
-		if s == "" || seen[s] {
-			continue
-		}
-		seen[s] = true
-		fam = append(fam, s)
-	}
-	if len(fam) < 2 {
-		return nil
-	}
-	sort.Strings(fam)
-	return fam
-}
-
 // seriesPrefix returns the slug prefix every member of fam shares, cut back to
 // its last hyphen, so "audit-series-01" and "audit-series-02" share
 // "audit-series-" and never a lone "0".
@@ -147,16 +124,12 @@ func seriesLabel(s, prefix string) string {
 // ("Series 2 of 3"). It writes through the render's budgeted out, each entry
 // held to the remaining budget before it is built; the family is at most
 // MaxSeriesMembers long.
-func treeHTML(st *state, slug string, fam []string, base, current string) (string, error) {
-	pos := 0
-	for i, s := range fam {
-		if s == slug {
-			pos = i + 1
-		}
-	}
+func treeHTML(st *state, nav seriesNav, base, current string) (string, error) {
+	fam := nav.members
+	slug := fam[nav.pos-1]
 	b := st.newOut()
 	b.WriteString(`<details class="mnav seq" id="` + seriesTreeID + `"><summary>Series <span class="pos">` +
-		strconv.Itoa(pos) + ` of ` + strconv.Itoa(len(fam)) + `</span></summary><nav aria-label="Series"><ol>`)
+		strconv.Itoa(nav.pos) + ` of ` + strconv.Itoa(len(fam)) + `</span></summary><nav aria-label="Series"><ol>`)
 	prefix := seriesPrefix(fam)
 	for _, s := range fam {
 		if err := st.tick(); err != nil {

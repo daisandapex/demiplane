@@ -37,10 +37,12 @@ const sizeSentinel = "\x00DP_SIZE\x00"
 
 // seriesNav is the computed prev/next position of a slug within its family.
 type seriesNav struct {
-	prev, next string // neighbor slugs; "" when the current slug is an endpoint
-	pos, total int    // 1-based position and family size
-	isSeries   bool   // total >= 2 (a real family, not a singleton)
+	prev, next string   // neighbor slugs; "" when the current slug is an endpoint
+	members    []string // lexical order, including the current slug
+	pos        int      // 1-based position in members
 }
+
+func (n seriesNav) isSeries() bool { return len(n.members) >= 2 }
 
 // computeSeries orders the current slug together with its already-published
 // siblings and reports the neighbors and position. siblings is assumed to be the
@@ -50,7 +52,8 @@ type seriesNav struct {
 // stable for any other naming.
 func computeSeries(slug string, siblings []string) seriesNav {
 	fam := make([]string, 0, len(siblings)+1)
-	seen := map[string]bool{slug: true}
+	seen := make(map[string]bool, len(siblings)+1)
+	seen[slug] = true
 	for _, s := range siblings {
 		if s == "" || seen[s] {
 			continue
@@ -68,8 +71,8 @@ func computeSeries(slug string, siblings []string) seriesNav {
 			break
 		}
 	}
-	nav := seriesNav{pos: idx + 1, total: len(fam), isSeries: len(fam) >= 2}
-	if nav.isSeries {
+	nav := seriesNav{members: fam, pos: idx + 1}
+	if nav.isSeries() {
 		if idx > 0 {
 			nav.prev = fam[idx-1]
 		}
@@ -82,17 +85,16 @@ func computeSeries(slug string, siblings []string) seriesNav {
 
 // colophon renders the colophon block with a sizeSentinel standing in for the
 // document size. page.finish fills the real size after measuring the finished doc.
-func colophon(opts Options) string {
+func colophon(opts Options, nav seriesNav) string {
 	var b strings.Builder
 	b.WriteString(`<div class="colo">`)
 
-	nav := computeSeries(opts.Slug, opts.Siblings)
-	if nav.isSeries {
+	if nav.isSeries() {
 		b.WriteString(`<div class="nav">`)
 		if nav.prev != "" {
 			b.WriteString(`<a class="prev" href="` + navHref(opts.ContentBase, nav.prev) + `">&larr;&nbsp;previous</a>`)
 		}
-		fmt.Fprintf(&b, `<span class="pos">%d of %d</span>`, nav.pos, nav.total)
+		fmt.Fprintf(&b, `<span class="pos">%d of %d</span>`, nav.pos, len(nav.members))
 		if nav.next != "" {
 			b.WriteString(`<a class="next" href="` + navHref(opts.ContentBase, nav.next) + `">next&nbsp;&rarr;</a>`)
 		}

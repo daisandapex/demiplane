@@ -421,7 +421,7 @@ func TestSeriesNavigationCapped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(out), `class="ftree"`) || strings.Contains(string(out), `class="nav"`) {
+	if strings.Contains(string(out), `id="ftree"`) || strings.Contains(string(out), `class="nav"`) {
 		t.Error("a family past the cap still rendered navigation")
 	}
 	// The tree counts against the budget: a budget that holds the page but
@@ -463,5 +463,18 @@ func TestSeriesNavigationAllocationBounded(t *testing.T) {
 	t.Logf("allocated %d KiB rendering a page with %d siblings", alloc>>10, len(sib))
 	if alloc > 16<<20 {
 		t.Errorf("rendering allocated %d MiB, want at most 16 MiB (budget 1 MiB)", alloc>>20)
+	}
+}
+
+func BenchmarkSeriesNavigation(b *testing.B) {
+	opts := Options{Header: true, Colophon: true, Slug: "s-0500"}
+	for i := 999; i > 0; i-- {
+		opts.Siblings = append(opts.Siblings, fmt.Sprintf("s-%04d", i))
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := Render(b.Context(), []byte("# Lesson"), opts); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
